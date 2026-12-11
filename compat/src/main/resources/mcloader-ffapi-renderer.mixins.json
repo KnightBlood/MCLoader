@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.mcloader.compat.ffapi.renderer",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "FabricBlockStateModelContextMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

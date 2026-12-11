@@ -1,0 +1,92 @@
+MCLoader
+Copyright 2026 The MCLoader Contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+---
+
+## 关于本项目
+
+MCLoader 是一个启动期 -javaagent 兼容层，让 Fabric mod 运行在 NeoForge 26.3 上。
+
+**本项目由 AI（大语言模型）实现，用途仅限「想法验证」（Proof of Concept），
+不适合生产环境。** 详见 README.md 的「关于本项目的性质」章节。
+
+本项目以 -javaagent 方式在外部挂载，**不包含、不修改、不重新分发**
+NeoForge / FancyModLoader / Minecraft 的任何代码。
+
+---
+
+## 第三方声明
+
+本项目在**运行时加载**（不打包）以下组件，它们各自遵循其原始许可证：
+
+### Apache License 2.0
+
+- **Fabric API** — Copyright FabricMC — https://github.com/FabricMC/fabric-api
+  运行时读取 mods/ 目录中的原版 fabric-api-*.jar，展开其内嵌子模块。
+  本项目不修改、不重新打包其代码。
+
+- **Fabric Loader** — Copyright FabricMC — https://github.com/FabricMC/fabric-loader
+  运行时依赖，必须与工具 jar 同时存在于 classpath。
+
+### 实现参考（Apache License 2.0）
+
+本项目的多个桥接组件**参考了以下项目的实现思路**（做法与切面选择，非逐行移植），
+代码注释中以「对齐 FFAPI 的 ...」注明出处：
+
+- **ForgifiedFabricAPI** — Copyright Sinytra — https://github.com/Sinytra/ForgifiedFabricAPI
+  参考点：流体类型、掉落表、创造页签、菜单、blockstate 模型加载、HUD 注册。
+
+- **ForgifiedFabricLoader** — Copyright Sinytra — https://github.com/Sinytra/ForgifiedFabricLoader
+  参考点：在 FML 之上实现 Fabric Loader API 的切面选择。
+
+- **Sinytra Connector** — Copyright Sinytra — https://github.com/Sinytra/Connector
+  参考点：整体分层架构（未复用代码）。
+
+### 编译期 / 运行期基础设施（不打包进本项目产物）
+
+- **SpongePowered Mixin** — MIT License — https://github.com/SpongePowered/Mixin
+- **ASM** — BSD 3-Clause — https://gitlab.ow2.org/asm/asm
+- **Gson** — Apache License 2.0 — https://github.com/google/gson
+- **Guava** — Apache License 2.0 — https://github.com/google/guava
+
+### 目标平台（外部依赖，本项目不分发）
+
+- **NeoForge** — GNU Lesser General Public License 2.1 — https://github.com/neoforged/NeoForge
+- **FancyModLoader** — GNU Lesser General Public License 2.1 — https://github.com/neoforged/FancyModLoader
+- **ModLauncher** — GNU Lesser General Public License 3.0 — https://github.com/MinecraftForge/ModLauncher
+
+本项目通过 LGPL 组件**开放的 SPI**（ClassProcessorProvider、IExtensionPoint、IModProvider）
+以 -javaagent 形式在外部挂载，不修改其源码、不静态链接、不分发其二进制。
+若你分发时选择捆绑 NeoForge/FML 的 jar，需自行遵守 LGPL 的相应条款。
+
+- **Minecraft** — Copyright Mojang Studios / Microsoft
+  本项目不包含 Minecraft 的任何代码或资源。
+
+---
+
+## vendor/ 目录
+
+vendor/ 下的源码副本**仅用于开发期查阅实现，不参与构建，不进入发布产物**。
+它们各自保留原始许可证文件，版权归各自作者所有：
+
+| 目录 | 项目 | 许可证 |
+|---|---|---|
+| vendor/fabric-api/ | FabricMC/fabric-api | Apache-2.0 |
+| vendor/fabric-loader/ | FabricMC/fabric-loader | Apache-2.0 |
+| vendor/ffapi/ | Sinytra/ForgifiedFabricAPI | Apache-2.0 |
+| vendor/ffloader/ | Sinytra/ForgifiedFabricLoader | Apache-2.0 |
+| vendor/mixin/ | SpongePowered/Mixin | MIT |
+| vendor/fml/ | neoforged/FancyModLoader | LGPL-2.1 |
+| vendor/neoforge/ | neoforged/NeoForge | LGPL-2.1 |
+| vendor/modlauncher/ | MinecraftForge/ModLauncher | LGPL-3.0 |
+
+**注意**：vendor/ 内含 LGPL-2.1 与 LGPL-3.0 代码（fml、neoforge、modlauncher）。
+若将它们随本项目一起分发，需遵守 LGPL 条款；建议在公开发布时**从仓库中排除**，
+或以 git submodule / 文档链接方式引用。
+
+---
+
+本项目与 Mojang、Microsoft、FabricMC、NeoForged、Sinytra 均无隶属关系。
+"Minecraft" 是 Mojang Studios 的商标。本项目未获其背书。

@@ -1,0 +1,70 @@
+# ---- 运行时数据（游戏安装、mods、存档、日志）----
+# 整个 runtime/ 都不入库：含 1.5G 游戏本体、用户存档、mod jar
+# 如需复刻环境，按 docs/mcloader-操作手册.md §2 重新安装
+/runtime/
+
+# ---- 历史日志与归档 ----
+*.log
+*.log.gz
+*.cmdline
+/logs-archive/
+/.log-backup/
+crashdumps/
+crash-reports/
+
+# ---- 上游源码副本 ----
+# 不入库原因：
+#   1. 69M，且含 LGPL-2.1 / LGPL-3.0 代码（fml、neoforge、modlauncher），
+#      随项目分发需遵守 LGPL 条款
+#   2. 不代表本项目的版权
+# 但 compat/build.sh 需要 vendor/fml 的两个目录才能编译，
+# 所以提供 scripts/fetch-vendor.sh 按固定 commit 拉取。
+/vendor/
+
+# ---- 构建产物 ----
+compat/build/
+compat/out/
+compat/verify-transform/out/
+compat/*.jar
+build/
+out/
+target/
+*.class
+
+# ---- 诊断输出 ----
+diag-classes/
+diag-*/
+*.in.class
+*.out.class
+
+# ---- IDE / 编辑器 ----
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+*.swp
+*~
+
+# ---- 操作系统 ----
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 其它临时文件 ----
+*.tmp
+*.bak
+*.orig
+*.rej
+/tmp/
+*.bmp
+*.png.shot
+
+# ---- AI 助手工作记忆（不属于项目内容）----
+/.workbuddy-ai/
+
+# ---- 调试残留 ----
+compat/probe/
+compat/probe-out.txt
+compat/verify-transform/fa-jars/

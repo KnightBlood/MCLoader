@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "dev.mcloader.compat.ffapi.modelloading",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+  ],
+  "client": [
+    "BlockStateModelHooksMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "package": "dev.mcloader.compat.ffapi.creativetab",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+  ],
+  "client": [
+    "CreativeModeInventoryScreenMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  }
+}

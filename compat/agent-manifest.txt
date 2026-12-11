@@ -1,0 +1,5 @@
+Manifest-Version: 1.0
+Premain-Class: dev.mcloader.compat.ToolAgent
+Agent-Class: dev.mcloader.compat.ToolAgent
+Can-Redefine-Classes: true
+Can-Retransform-Classes: false

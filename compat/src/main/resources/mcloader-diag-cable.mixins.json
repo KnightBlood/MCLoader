@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.mcloader.compat.diag",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "CableBusModelProbeMixin",
+    "CableBusUnbakedBakeProbeMixin",
+    "BlockStateModelDispatcherProbeMixin",
+    "ModelDataManagerProbeMixin",
+    "EventFactoryProbeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
