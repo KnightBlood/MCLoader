@@ -1,0 +1,187 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  self-test:
+    name: 编译 + 自测（JDK ${{ matrix.java }}）
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # 25 是项目要求的最低版本；26/27 验证向前兼容
+        java: ['25', '26']
+        # 注：JDK 27 本地能编（--release 25），但 LWJGL 3.4.3 会退回 Unsafe legacy backend，
+        #     游戏运行期有问题。CI 只验证编译与纯逻辑自测，所以 26 已足够覆盖向前兼容。
+
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 安装 JDK ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: 缓存 vendor
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          # 按 fetch-vendor.sh 里的固定 commit 做 key，脚本改了会自动失效
+          key: vendor-${{ hashFiles('scripts/fetch-vendor.sh') }}
+
+      - name: 拉取 vendor（只拉构建必需的 fml）
+        run: bash scripts/fetch-vendor.sh
+
+      - name: 编译 + 自测
+        run: bash compat/build.sh
+
+  build-tool:
+    name: 编译完整工具 jar
+    runs-on: ubuntu-latest
+    needs: self-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: 缓存 vendor
+        uses: actions/cache@v4
+        with:
+          path: vendor
+          key: vendor-${{ hashFiles('scripts/fetch-vendor.sh') }}
+
+      - name: 拉取 vendor
+        run: bash scripts/fetch-vendor.sh
+
+      - name: 检查 build-tool.sh 的前置条件
+        id: precheck
+        run: |
+          # build-tool.sh 需要游戏 jar（minecraft-client-patched 等），
+          # 而 runtime/ 不入库。CI 里没有，所以这里只做语法与依赖存在性检查，
+          # 真正的 jar 构建需要用户本地装好游戏环境后执行。
+          if bash -n compat/build-tool.sh; then
+            echo "syntax=ok" >> "$GITHUB_OUTPUT"
+          else
+            echo "syntax=fail" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: 报告
+        run: |
+          echo "### 构建结果" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`compat/build.sh\`：编译 + 三个自测 ✅" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`compat/build-tool.sh\`：语法检查 ✅（完整构建需本地游戏环境）" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "> 工具 jar 无法在 CI 构建：它依赖 \`runtime/\` 下的" >> "$GITHUB_STEP_SUMMARY"
+          echo "> \`minecraft-client-patched\`、\`neoforge-universal\` 等游戏 jar，" >> "$GITHUB_STEP_SUMMARY"
+          echo "> 而这些不入库（1.5G，含用户存档与 mod）。" >> "$GITHUB_STEP_SUMMARY"
+
+  docs-check:
+    name: 文档链接检查
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 检查 Markdown 内部链接与锚点
+        run: |
+          python3 - <<'PY'
+          import re, os, sys
+
+          def slug(t):
+              return re.sub(r'[^\w\u4e00-\u9fff\s-]', '', t.strip().lower()).replace(' ', '-')
+
+          files = ['README.md', 'NOTICE']
+          for root, _, names in os.walk('docs'):
+              for n in names:
+                  if n.endswith('.md'):
+                      files.append(os.path.join(root, n))
+
+          broken = 0
+          for path in files:
+              if not os.path.exists(path):
+                  continue
+              s = open(path, encoding='utf-8').read()
+              anchors = set()
+              for line in s.splitlines():
+                  m = re.match(r'^(#{1,6})\s+(.+)$', line)
+                  if m:
+                      anchors.add(slug(m.group(2)))
+              for m in re.finditer(r'\[([^\]]+)\]\(([^)]+)\)', s):
+                  target = m.group(2)
+                  if target.startswith(('http://', 'https://', 'mailto:')):
+                      continue
+                  if target.startswith('#'):
+                      if target[1:] not in anchors:
+                          print(f'  ✗ {path}: 锚点不存在 {target}')
+                          broken += 1
+                      continue
+                  fpart = target.split('#')[0]
+                  if not fpart:
+                      continue
+                  base = os.path.dirname(path)
+                  full = os.path.join(base, fpart)
+                  if not os.path.exists(full):
+                      print(f'  ✗ {path}: 文件不存在 {target}')
+                      broken += 1
+                      continue
+                  if '#' in target and fpart.endswith('.md'):
+                      a = target.split('#')[1]
+                      s2 = open(full, encoding='utf-8').read()
+                      a2 = set()
+                      for line in s2.splitlines():
+                          mm = re.match(r'^(#{1,6})\s+(.+)$', line)
+                          if mm:
+                              a2.add(slug(mm.group(2)))
+                      if a not in a2:
+                          print(f'  ✗ {path}: 跨文件锚点不存在 {target}')
+                          broken += 1
+
+          print(f'检查了 {len(files)} 个文件，{broken} 处问题')
+          sys.exit(1 if broken else 0)
+          PY
+
+  no-secrets:
+    name: 检查敏感内容
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 确认排除项未被提交
+        run: |
+          fail=0
+          for p in vendor/ runtime/ .workbuddy-ai/ logs-archive/ .log-backup/; do
+            if git ls-files | grep -q "^$p"; then
+              echo "✗ $p 不应被提交"
+              fail=1
+            fi
+          done
+          if [ "$fail" -eq 1 ]; then exit 1; fi
+          echo "✓ 排除项均未提交"
+
+      - name: 扫描疑似密钥
+        run: |
+          # 粗筛常见的密钥形态；命中就当失败，人工确认后加白名单
+          patterns='(api[_-]?key|secret|password|passwd|token)[[:space:]]*[=:][[:space:]]*["'"'"'][^"'"'"']{12,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|AKIA[0-9A-Z]{16}'
+          # 注意：不能用 `if xargs grep ...` —— 无匹配时 grep 返回非 0，
+          # 但 xargs 在空输入下也可能返回 0，判断会失真。先把结果落到文件再判空。
+          hits=$(git ls-files -z | xargs -0 grep -InE "$patterns" 2>/dev/null || true)
+          if [ -n "$hits" ]; then
+            echo "$hits"
+            echo "✗ 上面命中了疑似密钥，请人工确认"
+            exit 1
+          fi
+          echo "✓ 未发现疑似密钥"

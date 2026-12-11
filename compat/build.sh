@@ -7,15 +7,27 @@ cd "$(dirname "$0")"
 
 FML_SPI="../vendor/fml/loader/src/main/java/net/neoforged/neoforgespi/transformation"
 if [ ! -d "$FML_SPI" ]; then
-  echo "missing $FML_SPI — run from the repo that has vendor/ populated" >&2
+  echo "missing $FML_SPI" >&2
+  echo "  -> 先跑: bash scripts/fetch-vendor.sh" >&2
   exit 1
 fi
 
-CP="lib/asm-9.9.1.jar;lib/asm-tree-9.9.1.jar;lib/annotations-26.0.2.jar;lib/slf4j-api-2.0.16.jar;lib/guava-33.4.8-jre.jar;lib/jspecify-1.0.0.jar;lib/gson-2.13.1.jar;lib/sponge-mixin-0.17.5.jar;../runtime/artifacts/fabric-loader.jar"
+# classpath 分隔符跨平台：Windows 用 ';'，其它平台用 ':'
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) SEP=';' ;;
+  *) SEP=':' ;;
+esac
+
+# 纯逻辑子集只需要 compat/lib 下的 8 个 jar。
+# 不挂 fabric-loader.jar：aw / mixin 两个包只依赖 NeoForge SPI（由 vendor/fml 源码编译而来）、
+# ASM、Guava、slf4j，不引用 net.fabricmc 的任何类型。
+# 这样 CI 在干净 clone 上就能跑，不需要先装游戏环境（runtime/ 不入库）。
+CP="lib/asm-9.9.1.jar${SEP}lib/asm-tree-9.9.1.jar${SEP}lib/annotations-26.0.2.jar${SEP}lib/slf4j-api-2.0.16.jar${SEP}lib/guava-33.4.8-jre.jar${SEP}lib/jspecify-1.0.0.jar${SEP}lib/gson-2.13.1.jar${SEP}lib/sponge-mixin-0.17.5.jar"
 
 FML_TOPOSORT="../vendor/fml/loader/src/main/java/net/neoforged/fml/loading/toposort"
 if [ ! -d "$FML_TOPOSORT" ]; then
   echo "missing $FML_TOPOSORT" >&2
+  echo "  -> 先跑: bash scripts/fetch-vendor.sh" >&2
   exit 1
 fi
 
@@ -32,16 +44,16 @@ javac --release 25 -nowarn -cp "$CP" -d out \
 
 echo "compiled $(find out -name '*.class' | wc -l) classes"
 
-javac --release 25 -nowarn -cp "out;$CP" -d out \
+javac --release 25 -nowarn -cp "out${SEP}$CP" -d out \
   $(find src/test/java -name '*.java')
 
 echo "running self-test"
-java -cp "out;$CP" dev.mcloader.compat.aw.SelfTest
+java -cp "out${SEP}$CP" dev.mcloader.compat.aw.SelfTest
 
 echo
 echo "running ordering test"
-java -cp "out;$CP" dev.mcloader.compat.aw.OrderingTest
+java -cp "out${SEP}$CP" dev.mcloader.compat.aw.OrderingTest
 
 echo
 echo "running mixin bridge test"
-java -cp "out;$CP" dev.mcloader.compat.mixin.BridgeTest
+java -cp "out${SEP}$CP" dev.mcloader.compat.mixin.BridgeTest
